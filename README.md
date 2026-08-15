@@ -2,7 +2,7 @@
 
 A full-stack candidate-screening application that ranks batches of resumes against a job description, explains each match, and keeps an actionable recruitment pipeline.
 
-![Architecture](docs/architecture.jpg)
+![Architecture](docs/ai_resume_scanner_architecture.png)
 
 ## What it does
 
