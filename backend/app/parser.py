@@ -39,6 +39,16 @@ class ParsedDocument:
 _BULLET_RE = re.compile(r"[•◦▪●○∙·]")
 _WHITESPACE_RE = re.compile(r"[ \t]+")
 _BLANKLINES_RE = re.compile(r"\n{3,}")
+_EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
+_PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)")
+_URL_RE = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
+
+
+def redact_personal_data(text: str) -> str:
+    """Remove contact identifiers before semantic scoring or external AI calls."""
+    text = _EMAIL_RE.sub("[email removed]", text)
+    text = _PHONE_RE.sub("[phone removed]", text)
+    return _URL_RE.sub("[url removed]", text)
 
 
 def _clean_text(text: str) -> str:
@@ -105,12 +115,12 @@ def _parse_docx(data: bytes, filename: str) -> str:
 
 def parse_document(data: bytes, filename: str) -> ParsedDocument:
     """Parse a resume/JD file (PDF, DOCX, or TXT) into normalized text."""
-    lower = filename.lower()
-    if lower.endswith(".pdf"):
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext == "pdf":
         raw = _parse_pdf(data, filename)
-    elif lower.endswith(".docx"):
+    elif ext == "docx":
         raw = _parse_docx(data, filename)
-    elif lower.endswith(".txt") or lower.endswith(".md"):
+    elif ext in ("txt", "md"):
         try:
             raw = data.decode("utf-8", errors="ignore")
         except Exception as e:
@@ -119,7 +129,7 @@ def parse_document(data: bytes, filename: str) -> ParsedDocument:
             raise ParsingError(f"'{filename}' is empty.")
     else:
         raise ParsingError(
-            f"Unsupported file type for '{filename}'. Supported: .pdf, .docx, .txt, .md"
+            f"Unsupported file type for '{filename}'. Supported: .pdf, .docx, .txt, .md (case-insensitive)"
         )
 
     clean = _clean_text(raw)

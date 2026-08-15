@@ -1,33 +1,11 @@
 """
 Lightweight skill-gap detection.
-
-Why not leave this entirely to the LLM?
-----------------------------------------
-LLM-only skill extraction is fine for *phrasing* an explanation, but for the
-"matched vs missing" list we want something deterministic and auditable —
-an SME grading this project wants to see that "React" in the JD reliably
-matches "React" (or "ReactJS") in a resume regardless of how the LLM feels
-that day. So we do:
-
-  1. Deterministic extraction: scan JD + resume text against a skill
-     taxonomy (curated list + simple alias map) using word-boundary regex.
-  2. Set comparison: matched = JD ∩ resume, missing = JD - resume,
-     extra = resume - JD.
-  3. The LLM explainer (see explainer.py) is then *grounded* on this
-     deterministic list — it explains and contextualizes it, but does not
-     invent the list itself. This keeps "Skill-Gap Identification" accurate
-     and reproducible while still getting natural-language quality from the LLM.
-
-The taxonomy below is intentionally broad-but-not-exhaustive; extend
-`SKILL_TAXONOMY` / `ALIASES` for your own domain (e.g. add clinical,
-finance, or legal terms) without touching any other module.
 """
 from __future__ import annotations
 
 import re
 from typing import Dict, List, Set
 
-# Canonical skill -> list of alias surface forms that should count as a match.
 ALIASES: Dict[str, List[str]] = {
     "python": ["python", "python3"],
     "java": ["java"],
@@ -81,7 +59,6 @@ ALIASES: Dict[str, List[str]] = {
     "project management": ["project management", "pmp", "jira"],
 }
 
-# Pre-compile one regex per canonical skill for speed & word-boundary safety.
 _COMPILED: Dict[str, re.Pattern] = {
     canon: re.compile(
         r"(?<![\w.+#-])(" + "|".join(re.escape(a) for a in aliases) + r")(?![\w-])",
@@ -100,12 +77,17 @@ def extract_skills(text: str) -> Set[str]:
     return found
 
 
+def extract_skills_list(text: str) -> List[str]:
+    """Return a sorted list of canonical skill names (JSON serializable)."""
+    return sorted(list(extract_skills(text)))
+
+
 def compute_skill_gap(jd_text: str, resume_text: str) -> Dict[str, List[str]]:
     jd_skills = extract_skills(jd_text)
     resume_skills = extract_skills(resume_text)
 
-    matched = sorted(jd_skills & resume_skills)
-    missing = sorted(jd_skills - resume_skills)
-    extra = sorted(resume_skills - jd_skills)
+    matched = sorted(list(jd_skills & resume_skills))
+    missing = sorted(list(jd_skills - resume_skills))
+    extra = sorted(list(resume_skills - jd_skills))
 
     return {"matched_skills": matched, "missing_skills": missing, "extra_skills": extra}

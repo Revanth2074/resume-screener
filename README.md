@@ -1,102 +1,174 @@
-# AI Resume Screener & Job-Matching Assistant
+# AI Resume Screener & Job-Matching Portal
 
-Full-stack app: upload a job description + a batch of resumes (PDF/DOCX/TXT), get a
-ranked shortlist with grounded, plain-language fit explanations and matched/missing
-skill breakdowns — exportable as CSV or Markdown.
+A full-stack candidate-screening application that ranks batches of resumes against a job description, explains each match, and keeps an actionable recruitment pipeline.
 
+![Architecture](docs/architecture.jpg)
+
+## What it does
+
+- Accepts job descriptions and resumes in PDF, DOCX, TXT, or Markdown format.
+- Uses local Sentence-Transformers embeddings plus deterministic skill overlap for configurable weighted ranking.
+- Shows matched, missing, and extra skills with grounded fit explanations.
+- Exports a shortlist as CSV or Markdown.
+- Saves screening runs, job descriptions, and candidates to PostgreSQL, with a SQLite fallback for local development.
+- Supports registration/login, screening history, candidate notes, and pipeline stages: Shortlisted, Phone Screen, Technical Interview, Offer, and Rejected.
+- Includes a JD skill analyzer, side-by-side candidate comparison, result filters, analytics, and light/dark themes.
+- Keeps both the shortlist and the complete candidate set: non-selected candidates receive a transparent reason and suggested alternative roles.
+- Protects screening data with JWT authentication, role-aware access, audit events, duplicate-resume fingerprints, and PII redaction before scoring or AI calls.
+
+## Architecture
+
+| Layer | Technology | Responsibility |
+| --- | --- | --- |
+| Frontend | React 18 + Vite | Intake, results, comparison, pipeline, analytics, history, and settings UI |
+| API | FastAPI + Pydantic | Authentication, matching, exports, history, and candidate-stage endpoints |
+| Ranking | Sentence-Transformers + NumPy | Semantic similarity and weighted candidate ranking |
+| Skills | Curated taxonomy + regex | Deterministic skill extraction and gap calculation |
+| Explanations | OpenAI-compatible gateway (optional) | Grounded candidate-fit explanations, with an offline fallback |
+| Storage | SQLAlchemy + PostgreSQL / SQLite | Users, job descriptions, screening runs, and candidate results |
+
+### Matching formula
+
+`overall score = semantic weight × embedding similarity + skill weight × skill-overlap ratio`
+
+The UI defaults to 70% semantic similarity and 30% skill overlap. Adjusting one slider automatically keeps the total at 100%.
+
+## Presentation-ready workflow
+
+The project is designed to demonstrate a complete, explainable hiring workflow—not just a score.
+
+```mermaid
+flowchart LR
+    A[Recruiter signs in] --> B[Paste/upload JD and upload resumes]
+    B --> C[Parse PDF, DOCX, TXT or MD]
+    C --> D[Redact email, phone and URLs for scoring]
+    D --> E[Local embeddings + deterministic skill extraction]
+    E --> F[Weighted rank and configurable must-have checks]
+    F --> G[Top-N shortlist + grounded Nemotron explanations]
+    F --> H[All Candidates: non-selection feedback and role suggestions]
+    G --> I[Pipeline, notes, exports and interview draft]
+    H --> I
+    I --> J[(PostgreSQL: runs, candidates, audit events, fingerprints)]
 ```
-resume-screener/
-├── backend/                # FastAPI (Python)
-│   ├── app/
-│   │   ├── main.py         # API routes, orchestrates the pipeline
-│   │   ├── parser.py       # PDF/DOCX/TXT -> clean text
-│   │   ├── embeddings.py   # sentence-transformers embedding generation
-│   │   ├── matcher.py      # cosine similarity + ranking
-│   │   ├── skills.py       # deterministic skill-gap extraction (taxonomy)
-│   │   ├── explainer.py    # Claude-grounded fit explanation (+ offline fallback)
-│   │   ├── report.py       # CSV / Markdown export
-│   │   └── schemas.py      # Pydantic request/response models
-│   ├── requirements.txt
-│   └── .env.example
-└── frontend/                # React + Vite
-    └── src/
-        ├── App.jsx          # intake form + results
-        ├── components/ResultCard.jsx
-        └── styles.css
-```
 
-## Architecture — how this maps to the PRD
+For Monday’s presentation, use [Presentation notes](docs/PRESENTATION_NOTES.md) for the full speaking script and [Genspark prompt](docs/GENSPARK_PROMPT.md) to generate the deck.
 
-| PRD step | Implementation |
-|---|---|
-| Parse Documents | `parser.py` — `pdfplumber` (primary) + `pypdf` (fallback) for PDFs, `python-docx` for DOCX. Per-file errors are collected, not fatal, so one bad file doesn't kill the batch. |
-| Embed | `embeddings.py` — local `sentence-transformers` (`all-MiniLM-L6-v2`), L2-normalized so cosine similarity is a plain dot product. No external API key needed for this step, which keeps ranking reproducible and free to run at scale. |
-| Match / Rank | `matcher.py` — vectorized cosine similarity between the JD embedding and every resume embedding, sorted descending, sliced to top-N. |
-| Explain (grounded) | `explainer.py` — this is the RAG-flavored piece: the JD text, resume text, and a **pre-computed, deterministic** skill-gap list are all injected into the prompt as context, and the model is instructed not to contradict the numbers — only to explain them in plain language. Calls an OpenAI-compatible chat gateway (see below). If the gateway isn't configured, or the call fails, it falls back to a deterministic template explanation so the app still works end-to-end offline. |
-| Skill-Gap Identification | `skills.py` — a curated skill taxonomy + alias map, matched via word-boundary regex against both JD and resume text, then set-compared (`matched = JD ∩ resume`, `missing = JD − resume`). This is deterministic on purpose: the LLM explains the gap, it doesn't invent it. |
-| Report | `report.py` + `/api/match/export` — CSV or Markdown, downloadable from the UI. |
+## Run locally
 
-### Why embeddings are local but explanations use an LLM
-Two different jobs, two different tools: retrieval/ranking is a numeric problem best
-solved by a fast, deterministic embedding model; explanation is a language problem
-best solved by an LLM — but only once it's grounded in retrieved facts (JD text,
-resume text, and the deterministic skill list), which is the essence of a RAG
-pattern even without a vector database in front of the LLM call itself.
+### Backend
 
-## Running it
-
-### 1. Backend
-```bash
+```powershell
 cd backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env   # add your gateway credentials to enable LLM explanations
 uvicorn app.main:app --reload --port 8000
 ```
-First run will download the `all-MiniLM-L6-v2` embedding model (~90MB) automatically.
 
-`.env` expects an OpenAI-compatible chat gateway:
-```dotenv
-GATEWAY_URL=https://keygateway1.arshnivlabs.com
-LEARNER_KEY=your-learner-key-here
-CHAT_MODEL=gpt-4o-mini
-CHAT_TEMPERATURE=0.2
-```
-The backend POSTs to `{GATEWAY_URL}/v1/chat/completions` with
-`Authorization: Bearer {LEARNER_KEY}` and a standard chat-completions body
-(`model`, `temperature`, `messages`), then parses `choices[0].message.content`
-as JSON. If your gateway's route or auth header differs, that request is
-built in one place — `_call_gateway()` in `app/explainer.py`.
+The app uses PostgreSQL when `DATABASE_URL` is configured. For local development it falls back to `backend/resume_screener.db`; set `DATABASE_REQUIRED=true` in a deployed environment to fail fast if PostgreSQL is unavailable.
 
-Without `GATEWAY_URL`/`LEARNER_KEY` set, the app still runs completely —
-explanations fall back to a clear deterministic template so you can
-demo/grade the full pipeline offline.
+First launch downloads the `all-MiniLM-L6-v2` embedding model (about 90 MB).
 
-### 2. Frontend
-```bash
+### Frontend
+
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
-Open the printed local URL (default `http://localhost:5173`). The Vite dev server
-proxies `/api/*` to the backend on port 8000 (see `vite.config.js`).
 
-### 3. Try it
-- Paste a job description (or upload one).
-- Drag in a handful of resumes (PDF/DOCX/TXT).
-- Set "Shortlist top" (default 5) and click **Run matching**.
-- Review the ranked cards, then **Export CSV** or **Export Markdown**.
+Open the Vite URL shown in the terminal (normally `http://localhost:5173`). The dev server proxies `/api` requests to FastAPI on port 8000.
 
-## API reference (also see `/docs` for interactive Swagger UI once the backend is running)
+## Configuration
 
-- `POST /api/match` — multipart form: `resumes` (files, repeatable), either
-  `job_description_file` or `job_description_text`, `top_n` (int). Returns JSON.
-- `POST /api/match/export` — same inputs plus `fmt` = `csv` | `markdown`. Returns a
-  downloadable file.
-- `GET /api/health` — liveness check, also reports whether an Anthropic key is configured.
+Create `backend/.env` for any settings you need:
 
-## Extending it
-- **Skill taxonomy**: add entries to `ALIASES` in `backend/app/skills.py` for your domain.
-- **Swap embedding model**: change `_MODEL_NAME` in `embeddings.py` (any Sentence-Transformers model works, e.g. a larger `all-mpnet-base-v2` for higher accuracy at more compute cost).
-- **Swap explanation LLM/gateway**: `explainer.py` isolates the HTTP call behind `_call_gateway()` — point it at a different OpenAI-compatible endpoint, or a native provider SDK, by changing that one function's body. Everything else (grounding, prompting, fallback) is unaffected.
-- **Persistent storage / vector DB**: current version embeds on-demand per request, which is fine for batch screening runs. For a standing candidate database, swap `matcher.py`'s in-memory dot product for a vector store (e.g. Chroma, FAISS index on disk, pgvector) without touching any other module.
+```dotenv
+# Optional: uses SQLite automatically when this is absent or unreachable.
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/resume_screener
+
+# Required in production: set a long, random value.
+JWT_SECRET=replace-with-a-long-random-secret
+
+# Optional: enables AI-generated explanations. The app uses an offline template if omitted.
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=your-openrouter-key
+OPENROUTER_MODEL=nvidia/nemotron-3-nano-30b-a3b:free
+CHAT_TEMPERATURE=0.2
+```
+
+For local demos, use `recruiter@company.com` / `admin123` or `admin@company.com` / the `DEMO_ADMIN_PASSWORD` value. Change or remove these seeded accounts before any shared deployment.
+
+### Start PostgreSQL with Docker
+
+The repository includes a local PostgreSQL service. Change the sample password in `docker-compose.yml` before using it outside development.
+
+```powershell
+docker compose up -d postgres
+Copy-Item backend/.env.example backend/.env
+```
+
+Then set `DATABASE_URL` in `backend/.env` to the value from the example file, start the backend, and verify `database: PostgreSQL` at `/api/health`.
+
+## API
+
+FastAPI provides interactive API documentation at `http://localhost:8000/docs`.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/health` | Check API, database mode, and explanation-gateway status |
+| `POST` | `/api/auth/register` | Register and receive a JWT |
+| `POST` | `/api/auth/login` | Sign in and receive a JWT |
+| `GET` | `/api/auth/me` | Read the signed-in user |
+| `POST` | `/api/analyze-jd` | Extract skills from pasted or uploaded JD content |
+| `POST` | `/api/match` | Screen resumes and save a screening run |
+| `POST` | `/api/match/export` | Screen resumes and download CSV or Markdown |
+| `GET` | `/api/runs` | List saved screening runs |
+| `GET` | `/api/runs/{run_id}` | Load a saved run and candidates |
+| `PATCH` | `/api/results/{result_id}/stage` | Update a candidate’s pipeline stage and notes |
+| `PATCH` | `/api/results/stage/bulk` | Move up to 50 selected candidates to one pipeline stage |
+| `GET` | `/api/results/{result_id}/audit` | View a candidate’s audit trail |
+| `POST` | `/api/results/{result_id}/interviews` | Save an interview schedule and generate an invitation draft |
+
+`/api/match` and `/api/match/export` use multipart form data. Send repeatable `resumes`, a `job_description_file` or `job_description_text`, `top_n`, `semantic_weight`, and `skill_weight`. Export also accepts `fmt=csv` or `fmt=markdown`.
+
+## Project structure
+
+```text
+resume-screener/
+├── backend/
+│   ├── app/
+│   │   ├── main.py          # FastAPI routes and screening orchestration
+│   │   ├── auth.py          # JWT and password hashing
+│   │   ├── database.py      # PostgreSQL with SQLite fallback
+│   │   ├── models.py        # SQLAlchemy persistence models
+│   │   ├── embeddings.py    # Local embedding generation
+│   │   ├── matcher.py       # Weighted ranking
+│   │   ├── parser.py        # PDF/DOCX/TXT parsing
+│   │   ├── skills.py        # Skill taxonomy and gap analysis
+│   │   ├── explainer.py     # Grounded explanation generation
+│   │   └── report.py        # CSV/Markdown export
+│   └── requirements.txt
+├── frontend/
+│   └── src/
+│       ├── App.jsx
+│       └── components/      # Auth, pipeline, analytics, history, and modals
+└── docs/
+    └── architecture.jpg
+```
+
+## Verification
+
+The repository includes a basic API smoke-test script:
+
+```powershell
+cd backend
+python test_api.py
+```
+
+## Extending the matcher
+
+- Add domain-specific skills and aliases in `backend/app/skills.py`.
+- Change the embedding model in `backend/app/embeddings.py` to trade speed for accuracy.
+- Replace the explanation gateway implementation in `backend/app/explainer.py` without changing the ranking pipeline.
+- Move to a managed PostgreSQL database and restrict CORS before production deployment.

@@ -1,0 +1,37 @@
+Job Title: Data Analyst / Junior ML Engineer
+
+Company: Foresight Metrics
+Location: Pune, India (Hybrid)
+Experience: 0-2 years
+
+About the Role
+We're looking for a Data Analyst with an interest in machine learning to join
+our analytics team. You'll build reports and dashboards for stakeholders while
+gradually taking on lightweight ML/automation projects.
+
+Responsibilities
+- Write SQL queries against our data warehouse to answer business questions.
+- Build and maintain dashboards in Power BI or Tableau for stakeholder reviews.
+- Clean and prepare data using Python (pandas) for analysis and reporting.
+- Assist with basic machine learning experiments (scikit-learn) under
+  guidance from senior data scientists.
+- Present findings clearly to non-technical stakeholders.
+- Document data definitions and maintain a shared metrics glossary.
+
+Required Skills
+- Strong SQL skills (joins, aggregations, window functions).
+- Proficiency in Python, especially pandas and numpy.
+- Experience building dashboards in Power BI, Tableau, or similar.
+- Clear written and verbal communication for stakeholder-facing work.
+- Comfortable working with large, sometimes messy datasets.
+
+Nice to Have
+- Exposure to scikit-learn, basic machine learning concepts.
+- Familiarity with cloud data warehouses (BigQuery, Redshift, Snowflake).
+- Basic understanding of NLP or embeddings is a plus, not required.
+- Experience with Git for version-controlling analysis notebooks/scripts.
+
+What We Offer
+- Structured mentorship into machine learning work over time.
+- Exposure to real business decisions driven by your analysis.
+- A collaborative, non-hierarchical analytics team.

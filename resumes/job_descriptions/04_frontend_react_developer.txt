@@ -1,0 +1,36 @@
+Job Title: Frontend Developer (React)
+
+Company: Lumen Retail Labs
+Location: Hyderabad, India (On-site)
+Experience: 0-2 years
+
+About the Role
+We're looking for a Frontend Developer to build fast, accessible, and visually
+polished interfaces for our retail analytics dashboard. You'll work closely
+with designers and backend engineers to turn Figma mockups into production UI.
+
+Responsibilities
+- Build and maintain reusable React components with clean, typed props.
+- Implement responsive layouts matching design specs pixel-for-pixel.
+- Integrate frontend views with REST APIs provided by the backend team.
+- Optimize rendering performance for data-heavy dashboards (charts, tables).
+- Write component-level tests (Jest, React Testing Library).
+- Participate in design reviews and provide feedback on UX feasibility.
+
+Required Skills
+- Strong proficiency in React, JavaScript/TypeScript, HTML5, and CSS3.
+- Experience consuming REST APIs from a frontend application.
+- Familiarity with state management (Context API, Redux, or similar).
+- Git-based version control and comfortable working in a Scrum team.
+- An eye for detail and UI polish.
+
+Nice to Have
+- Experience with charting libraries (Chart.js, Recharts, D3).
+- Basic Node.js/Express knowledge for full-stack context.
+- Familiarity with Figma-to-code workflows.
+- Exposure to accessibility (WCAG) best practices.
+
+What We Offer
+- Close collaboration with a small, senior design team.
+- Ownership of the dashboard's frontend architecture.
+- Clear growth path toward a senior frontend or full-stack role.

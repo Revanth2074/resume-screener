@@ -32,6 +32,9 @@ is the standard shape most training-program / classroom API gateways use
     GATEWAY_URL          e.g. https://keygateway1.arshnivlabs.com
     LEARNER_KEY          bearer token issued to you for the gateway
     CHAT_MODEL           e.g. gpt-4o-mini
+    LLM_PROVIDER         openrouter (recommended) or gateway
+    OPENROUTER_API_KEY   OpenRouter bearer token
+    OPENROUTER_MODEL     nvidia/nemotron-3-nano-30b-a3b:free
     CHAT_TEMPERATURE     e.g. 0.2
 
 If your gateway's auth header or route differs, the only thing to touch is
@@ -48,7 +51,7 @@ from typing import List
 import requests
 
 _MAX_CHARS = 3000  # per-document truncation to keep prompt small & cheap
-_TIMEOUT_SECONDS = 30
+_TIMEOUT_SECONDS = 8  # Keep short so gateway hiccups don't block the pipeline
 
 _SYSTEM_PROMPT = """You are an assistant helping a recruiter understand candidate fit.
 You are given a job description, a candidate resume, a similarity score
@@ -99,14 +102,27 @@ def _fallback_explanation(
 
 
 def _gateway_config():
+    provider = os.environ.get("LLM_PROVIDER", "openrouter").lower()
+    if provider == "openrouter":
+        return (
+            "https://openrouter.ai/api",
+            os.environ.get("OPENROUTER_API_KEY", ""),
+            os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3-nano-30b-a3b:free"),
+            _temperature(),
+        )
+
     gateway_url = os.environ.get("GATEWAY_URL", "").rstrip("/")
     learner_key = os.environ.get("LEARNER_KEY", "")
     model = os.environ.get("CHAT_MODEL", "gpt-4o-mini")
+    return gateway_url, learner_key, model, _temperature()
+
+
+def _temperature() -> float:
     try:
         temperature = float(os.environ.get("CHAT_TEMPERATURE", "0.2"))
     except ValueError:
         temperature = 0.2
-    return gateway_url, learner_key, model, temperature
+    return temperature
 
 
 def _call_gateway(system_prompt: str, user_prompt: str) -> str:
@@ -115,26 +131,31 @@ def _call_gateway(system_prompt: str, user_prompt: str) -> str:
     failure so the caller can fall back gracefully."""
     gateway_url, learner_key, model, temperature = _gateway_config()
 
-    resp = requests.post(
-        f"{gateway_url}/v1/chat/completions",
-        headers={
-            "Authorization": f"Bearer {learner_key}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": model,
-            "temperature": temperature,
-            "max_tokens": 400,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        },
-        timeout=_TIMEOUT_SECONDS,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    return data["choices"][0]["message"]["content"]
+    try:
+        resp = requests.post(
+            f"{gateway_url}/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {learner_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": model,
+                "temperature": temperature,
+                "max_tokens": 400,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            },
+            timeout=_TIMEOUT_SECONDS,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return data["choices"][0]["message"]["content"]
+    except requests.exceptions.Timeout:
+        raise RuntimeError("LLM gateway timed out")
+    except requests.exceptions.ConnectionError:
+        raise RuntimeError("LLM gateway connection error")
 
 
 def generate_explanation(
@@ -147,7 +168,6 @@ def generate_explanation(
     gateway_url, learner_key, _, _ = _gateway_config()
     if not gateway_url or not learner_key:
         return _fallback_explanation(similarity_score, matched_skills, missing_skills)
-
     user_prompt = f"""JOB DESCRIPTION:
 {_truncate(jd_text)}
 
@@ -173,3 +193,27 @@ SYSTEM-COMPUTED DATA (ground truth, do not contradict):
         # Never let a gateway hiccup, timeout, or bad response break the
         # pipeline -- degrade gracefully to the deterministic explanation.
         return _fallback_explanation(similarity_score, matched_skills, missing_skills)
+
+
+def generate_recruiter_feedback(matched_skills: List[str], extra_skills: List[str]) -> tuple[str, List[str]]:
+    """Give deterministic next-role guidance without sending rejected resumes to an LLM."""
+    skills = set(matched_skills) | set(extra_skills)
+    roles = []
+    if skills & {"react", "javascript", "typescript", "html", "css"}:
+        roles.append("Frontend Developer")
+    if skills & {"python", "fastapi", "django", "flask", "java", "spring boot"}:
+        roles.append("Backend Developer")
+    if skills & {"machine learning", "deep learning", "pytorch", "tensorflow", "nlp"}:
+        roles.append("Machine Learning Engineer")
+    if skills & {"aws", "azure", "gcp", "docker", "kubernetes", "ci/cd"}:
+        roles.append("Cloud / DevOps Engineer")
+    if skills & {"sql", "pandas", "numpy", "tableau", "excel"}:
+        roles.append("Data Analyst")
+    roles = roles[:3] or ["General Software Engineer"]
+    evidence = ", ".join(extra_skills[:5] or matched_skills[:5])
+    feedback = (
+        "Not selected for this role because the strongest match is below the shortlist cutoff. "
+        f"The resume shows transferable strengths in {evidence or 'general software skills'}. "
+        f"Consider this candidate for: {', '.join(roles)}."
+    )
+    return feedback, roles

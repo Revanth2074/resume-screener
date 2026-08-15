@@ -1,0 +1,37 @@
+Job Title: Full-Stack Developer (MERN Stack)
+
+Company: BrightPath Analytics
+Location: Chennai, India (On-site/Hybrid)
+Experience: 0-2 years
+
+About the Role
+We're hiring a Full-Stack Developer to help build and maintain our client-facing
+web platforms. You'll work across the stack - from React front-ends to
+Node.js/Express APIs backed by MongoDB - in a small, fast-moving product team.
+
+Responsibilities
+- Build responsive UI components in React and integrate them with backend APIs.
+- Design and implement REST APIs using Node.js and Express.
+- Model and query data in MongoDB; write efficient, indexed queries.
+- Deploy and monitor services on AWS or GCP; manage processes with PM2 and
+  Nginx in production.
+- Write unit tests and participate in code reviews.
+- Work in an Agile/Scrum team, including sprint planning and daily standups.
+
+Required Skills
+- Proficiency in JavaScript/TypeScript, React, Node.js, and Express.
+- Experience with MongoDB (schema design, aggregation queries).
+- Familiarity with REST API design and Git-based version control.
+- Basic understanding of cloud deployment (AWS or GCP).
+- Comfortable working in Agile/Scrum environments.
+
+Nice to Have
+- Experience with Docker and CI/CD pipelines.
+- Exposure to Python for scripting or automation tasks.
+- Prior internship experience in a client-embedded or cross-functional team.
+- Familiarity with Nginx and PM2 for production deployments.
+
+What We Offer
+- Mentorship from senior full-stack engineers.
+- Exposure to real client projects across the full stack.
+- Flexible hybrid work environment.
