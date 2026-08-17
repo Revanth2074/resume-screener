@@ -23,4 +23,7 @@ python-dotenv>=1.0.1
 sqlalchemy>=2.0.0
 psycopg2-binary>=2.9.9
 passlib[bcrypt]>=1.7.4
+# Passlib 1.7.x is incompatible with bcrypt 5.x during password verification.
+# Keep bcrypt on the supported 4.x series so authentication works reliably.
+bcrypt==4.0.1
 python-jose[cryptography]>=3.3.0

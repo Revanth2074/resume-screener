@@ -24,7 +24,7 @@ A full-stack candidate-screening application that ranks batches of resumes again
 | API | FastAPI + Pydantic | Authentication, matching, exports, history, and candidate-stage endpoints |
 | Ranking | Sentence-Transformers + NumPy | Semantic similarity and weighted candidate ranking |
 | Skills | Curated taxonomy + regex | Deterministic skill extraction and gap calculation |
-| Explanations | OpenAI-compatible gateway (optional) | Grounded candidate-fit explanations, with an offline fallback |
+| Explanations | Local RAG + OpenAI-compatible gateway (optional) | Retrieves relevant JD/resume passages for grounded candidate-fit explanations, with an offline fallback |
 | Storage | SQLAlchemy + PostgreSQL / SQLite | Users, job descriptions, screening runs, and candidate results |
 
 ### Matching formula
@@ -44,7 +44,9 @@ flowchart LR
     C --> D[Redact email, phone and URLs for scoring]
     D --> E[Local embeddings + deterministic skill extraction]
     E --> F[Weighted rank and configurable must-have checks]
+    E --> R[Local RAG retrieves relevant JD and resume passages]
     F --> G[Top-N shortlist + grounded Nemotron explanations]
+    R --> G
     F --> H[All Candidates: non-selection feedback and role suggestions]
     G --> I[Pipeline, notes, exports and interview draft]
     H --> I

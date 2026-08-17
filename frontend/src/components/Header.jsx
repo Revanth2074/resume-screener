@@ -14,9 +14,13 @@ export default function Header({
     <header className="navbar-container">
       <div className="navbar-top">
         <div className="brand-group">
-          <div className="brand-logo">⚡ AI</div>
+          <div className="team-brand" aria-label="Team 5 Star">
+            <img src="/team-5-star.jpg" alt="Team 5 Star" />
+            <span>Team 5 Star</span>
+            <small>Eat 5 Star, Do Nothing</small>
+          </div>
           <div>
-            <div className="brand-subtitle">PostgreSQL RAG Vector Pipeline</div>
+            <div className="brand-subtitle">PostgreSQL Semantic Matching Pipeline</div>
             <h1 className="brand-title">Resume Screener &amp; Matcher</h1>
           </div>
         </div>
